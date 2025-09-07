@@ -1,0 +1,172 @@
+# Docker Compose Configuration Examples
+
+# Basic local backup only
+version: '3.8'
+services:
+  postgres:
+    image: postgres:16
+    restart: always
+    environment:
+      POSTGRES_USER: myuser
+      POSTGRES_PASSWORD: mypassword
+      POSTGRES_DB: mydatabase
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  postgres_backup:
+    image: ghcr.io/servicestack/backup-postgres:latest
+    restart: always
+    depends_on:
+      - postgres
+    environment:
+      - POSTGRES_HOST=postgres
+      - POSTGRES_USER=myuser
+      - POSTGRES_PASSWORD=mypassword
+      - POSTGRES_DB=mydatabase
+      - BACKUP_INTERVAL=86400  # 24 hours
+      - RETENTION_DAYS=7
+    volumes:
+      - ./backups:/backups
+      - /etc/localtime:/etc/localtime:ro
+
+volumes:
+  postgres_data:
+
+---
+
+# With AWS S3 backup
+version: '3.8'
+services:
+  postgres:
+    image: postgres:16
+    restart: always
+    env_file: .env
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  postgres_backup:
+    image: ghcr.io/servicestack/backup-postgres:latest
+    restart: always
+    depends_on:
+      - postgres
+    env_file: .env
+    environment:
+      - POSTGRES_HOST=postgres
+      - BACKUP_INTERVAL=43200  # 12 hours
+      - RETENTION_DAYS=3
+      - S3_RETENTION_DAYS=30
+    volumes:
+      - ./backups:/backups
+      - /etc/localtime:/etc/localtime:ro
+
+volumes:
+  postgres_data:
+
+---
+
+# Multi-database backup setup
+version: '3.8'
+services:
+  postgres_main:
+    image: postgres:16
+    restart: always
+    environment:
+      POSTGRES_USER: mainuser
+      POSTGRES_PASSWORD: mainpass
+      POSTGRES_DB: maindb
+    volumes:
+      - postgres_main_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  postgres_analytics:
+    image: postgres:16
+    restart: always
+    environment:
+      POSTGRES_USER: analyticsuser
+      POSTGRES_PASSWORD: analyticspass
+      POSTGRES_DB: analyticsdb
+    volumes:
+      - postgres_analytics_data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+
+  backup_main:
+    image: ghcr.io/servicestack/backup-postgres:latest
+    restart: always
+    depends_on:
+      - postgres_main
+    environment:
+      - POSTGRES_HOST=postgres_main
+      - POSTGRES_USER=mainuser
+      - POSTGRES_PASSWORD=mainpass
+      - POSTGRES_DB=maindb
+      - BACKUP_INTERVAL=86400
+      - RETENTION_DAYS=7
+      - S3_BUCKET=my-backups
+      - S3_PREFIX=main-db
+    env_file: .env  # For AWS credentials
+    volumes:
+      - ./backups/main:/backups
+
+  backup_analytics:
+    image: ghcr.io/servicestack/backup-postgres:latest
+    restart: always
+    depends_on:
+      - postgres_analytics
+    environment:
+      - POSTGRES_HOST=postgres_analytics
+      - POSTGRES_USER=analyticsuser
+      - POSTGRES_PASSWORD=analyticspass
+      - POSTGRES_DB=analyticsdb
+      - BACKUP_INTERVAL=86400
+      - RETENTION_DAYS=7
+      - S3_BUCKET=my-backups
+      - S3_PREFIX=analytics-db
+    env_file: .env  # For AWS credentials
+    volumes:
+      - ./backups/analytics:/backups
+
+volumes:
+  postgres_main_data:
+  postgres_analytics_data:
+
+---
+
+# Development setup with frequent backups
+version: '3.8'
+services:
+  postgres:
+    image: postgres:16
+    restart: always
+    environment:
+      POSTGRES_USER: devuser
+      POSTGRES_PASSWORD: devpass
+      POSTGRES_DB: devdb
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  postgres_backup:
+    image: ghcr.io/servicestack/backup-postgres:latest
+    restart: always
+    depends_on:
+      - postgres
+    environment:
+      - POSTGRES_HOST=postgres
+      - POSTGRES_USER=devuser
+      - POSTGRES_PASSWORD=devpass
+      - POSTGRES_DB=devdb
+      - BACKUP_INTERVAL=3600   # Every hour for development
+      - RETENTION_DAYS=1       # Keep only 1 day locally
+    volumes:
+      - ./backups:/backups
+      - /etc/localtime:/etc/localtime:ro
+
+volumes:
+  postgres_data:

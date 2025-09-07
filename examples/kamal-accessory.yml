@@ -1,0 +1,101 @@
+# Kamal Accessory Configuration Examples
+
+# Basic configuration for Kamal deploy.yml
+accessories:
+  postgres-backup:
+    image: ghcr.io/servicestack/backup-postgres:latest
+    host: your-server
+    env:
+      clear:
+        POSTGRES_HOST: postgres
+        BACKUP_INTERVAL: "86400"  # 24 hours
+        RETENTION_DAYS: "7"
+      secret:
+        - POSTGRES_USER
+        - POSTGRES_PASSWORD
+        - POSTGRES_DB
+    volumes:
+      - "/opt/backups:/backups"
+    depends_on:
+      - postgres
+
+---
+
+# Configuration with AWS S3 backup
+accessories:
+  postgres-backup:
+    image: ghcr.io/servicestack/backup-postgres:latest
+    host: your-server
+    env:
+      clear:
+        POSTGRES_HOST: postgres
+        BACKUP_INTERVAL: "43200"  # 12 hours
+        RETENTION_DAYS: "3"       # Keep local backups for 3 days
+        S3_BUCKET: "my-app-backups"
+        S3_PREFIX: "postgres-backups"
+        S3_RETENTION_DAYS: "30"   # Keep S3 backups for 30 days
+        AWS_DEFAULT_REGION: "us-east-1"
+      secret:
+        - POSTGRES_USER
+        - POSTGRES_PASSWORD
+        - POSTGRES_DB
+        - AWS_ACCESS_KEY_ID
+        - AWS_SECRET_ACCESS_KEY
+    volumes:
+      - "/opt/backups:/backups"
+    depends_on:
+      - postgres
+
+---
+
+# Configuration with Cloudflare R2
+accessories:
+  postgres-backup:
+    image: ghcr.io/servicestack/backup-postgres:latest
+    host: your-server
+    env:
+      clear:
+        POSTGRES_HOST: postgres
+        BACKUP_INTERVAL: "21600"  # 6 hours
+        RETENTION_DAYS: "1"       # Keep local backups for 1 day only
+        S3_BUCKET: "my-r2-bucket"
+        S3_PREFIX: "db-backups"
+        S3_RETENTION_DAYS: "90"   # Keep R2 backups for 90 days
+        AWS_ENDPOINT_URL: "https://your-account-id.r2.cloudflarestorage.com"
+      secret:
+        - POSTGRES_USER
+        - POSTGRES_PASSWORD
+        - POSTGRES_DB
+        - AWS_ACCESS_KEY_ID      # R2 Token ID
+        - AWS_SECRET_ACCESS_KEY  # R2 Token Secret
+    volumes:
+      - "/opt/backups:/backups"
+    depends_on:
+      - postgres
+
+---
+
+# High-frequency backup configuration (every hour)
+accessories:
+  postgres-backup:
+    image: ghcr.io/servicestack/backup-postgres:latest
+    host: your-server
+    env:
+      clear:
+        POSTGRES_HOST: postgres
+        BACKUP_INTERVAL: "3600"   # 1 hour
+        RETENTION_DAYS: "1"       # Keep local backups for 1 day
+        S3_BUCKET: "critical-app-backups"
+        S3_PREFIX: "hourly-postgres"
+        S3_RETENTION_DAYS: "7"    # Keep S3 backups for 7 days
+        AWS_DEFAULT_REGION: "us-west-2"
+      secret:
+        - POSTGRES_USER
+        - POSTGRES_PASSWORD
+        - POSTGRES_DB
+        - AWS_ACCESS_KEY_ID
+        - AWS_SECRET_ACCESS_KEY
+    volumes:
+      - "/opt/backups:/backups"
+    depends_on:
+      - postgres
